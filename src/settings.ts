@@ -109,6 +109,8 @@ export interface AdvancedCanvasPluginSettingsValues {
 
   edgeSelectionEnabled: boolean
   selectEdgeByDirection: boolean
+
+  inverseControlsFeatureEnabled: boolean
 }
 
 export const DEFAULT_SETTINGS_VALUES: AdvancedCanvasPluginSettingsValues = {
@@ -205,6 +207,8 @@ export const DEFAULT_SETTINGS_VALUES: AdvancedCanvasPluginSettingsValues = {
 
   edgeSelectionEnabled: false,
   selectEdgeByDirection: false,
+
+  inverseControlsFeatureEnabled: false,
 }
 
 export const SETTINGS = {
@@ -629,6 +633,11 @@ export const SETTINGS = {
     label: 'Focus mode',
     description: 'Focus on a single node and blur all other nodes.',
     infoSection: 'focus-mode',
+    children: { }
+  },
+  inverseControlsFeatureEnabled: {
+    label: 'Inverse controls',
+    description: 'Use right-click drag for panning, mouse wheel for zoom, and wheel + Cmd/Space for scrolling.',
     children: { }
   },
 } as const satisfies {

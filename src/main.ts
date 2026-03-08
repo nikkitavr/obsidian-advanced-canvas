@@ -46,6 +46,7 @@ import EdgeSelectionCanvasExtension from './canvas-extensions/edge-selection-can
 import ExportCanvasExtension from './canvas-extensions/export-canvas-extension'
 import FloatingEdgeCanvasExtension from './canvas-extensions/floating-edge-canvas-extension'
 import EdgeHighlightCanvasExtension from './canvas-extensions/edge-highlight-canvas-extension'
+import InverseControlsCanvasExtension from './canvas-extensions/inverse-controls-canvas-extension'
 
 // Advanced Styles
 import NodeStylesExtension from './canvas-extensions/advanced-styles/node-styles'
@@ -104,6 +105,7 @@ const CANVAS_EXTENSIONS: typeof CanvasExtension[] = [
   BetterDefaultSettingsCanvasExtension,
   CommandsCanvasExtension,
   BetterReadonlyCanvasExtension,
+  InverseControlsCanvasExtension,
   GroupCanvasExtension,
   VariableBreakpointCanvasExtension,
   EdgeHighlightCanvasExtension,
