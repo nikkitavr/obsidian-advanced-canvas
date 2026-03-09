@@ -68,7 +68,7 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
     // RMB panning state
     let isRmbDown = false
     let isRmbPanning = false
-    let didRmbPan = false
+    let allowNextContextMenu = false
     let rmbStartX = 0
     let rmbStartY = 0
     let lastPointerX = 0
@@ -105,12 +105,6 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
     const onPointerMove = (e: PointerEvent) => {
       if (!isRmbDown) return
 
-      // RMB no longer held (missed pointerup due to context menu, focus loss, etc.)
-      if (!(e.buttons & 2)) {
-        resetRmbState()
-        return
-      }
-
       const dx = e.clientX - rmbStartX
       const dy = e.clientY - rmbStartY
 
@@ -139,16 +133,34 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
 
     const onPointerUp = (e: PointerEvent) => {
       if (e.button !== 2 || !isRmbDown) return
-      didRmbPan = isRmbPanning
+      const wasPanning = isRmbPanning
       resetRmbState()
+
+      if (!wasPanning) {
+        // Was a click — re-trigger contextmenu on the actual element under cursor
+        const realTarget = doc.elementFromPoint(e.clientX, e.clientY) || wrapperEl
+        allowNextContextMenu = true
+        realTarget.dispatchEvent(new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          screenX: e.screenX,
+          screenY: e.screenY,
+          button: 2,
+          buttons: 0,
+        }))
+      }
     }
 
+    // Always suppress native contextmenu — we re-trigger it manually on RMB click
     const onContextMenu = (e: MouseEvent) => {
-      if (didRmbPan) {
-        e.preventDefault()
-        e.stopPropagation()
-        didRmbPan = false
+      if (allowNextContextMenu) {
+        allowNextContextMenu = false
+        return
       }
+      e.preventDefault()
+      e.stopPropagation()
     }
 
     const onWheel = (e: WheelEvent) => {
@@ -203,6 +215,7 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
 
     const onWindowBlur = () => {
       isSpaceDown = false
+      resetRmbState()
     }
 
     // Register all listeners
