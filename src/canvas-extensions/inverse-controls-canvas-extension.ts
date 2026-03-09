@@ -92,8 +92,24 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
       wrapperEl.setPointerCapture(e.pointerId)
     }
 
+    const resetRmbState = () => {
+      if (capturedPointerId !== null) {
+        try { wrapperEl.releasePointerCapture(capturedPointerId) } catch {}
+        capturedPointerId = null
+      }
+      if (isRmbPanning) wrapperEl.style.cursor = ''
+      isRmbDown = false
+      isRmbPanning = false
+    }
+
     const onPointerMove = (e: PointerEvent) => {
       if (!isRmbDown) return
+
+      // RMB no longer held (missed pointerup due to context menu, focus loss, etc.)
+      if (!(e.buttons & 2)) {
+        resetRmbState()
+        return
+      }
 
       const dx = e.clientX - rmbStartX
       const dy = e.clientY - rmbStartY
@@ -123,20 +139,8 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
 
     const onPointerUp = (e: PointerEvent) => {
       if (e.button !== 2 || !isRmbDown) return
-
-      if (capturedPointerId !== null) {
-        wrapperEl.releasePointerCapture(capturedPointerId)
-        capturedPointerId = null
-      }
-
       didRmbPan = isRmbPanning
-
-      if (isRmbPanning) {
-        wrapperEl.style.cursor = ''
-      }
-
-      isRmbDown = false
-      isRmbPanning = false
+      resetRmbState()
     }
 
     const onContextMenu = (e: MouseEvent) => {
