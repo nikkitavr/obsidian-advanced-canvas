@@ -636,8 +636,8 @@ export const SETTINGS = {
     children: { }
   },
   inverseControlsFeatureEnabled: {
-    label: 'Inverse controls',
-    description: 'Use right-click drag for panning, mouse wheel for zoom, and wheel + Cmd/Space for scrolling.',
+    label: 'Alternative canvas controls',
+    description: 'Right-click drag for panning, mouse wheel for zoom toward cursor, and wheel + Cmd/Space for scrolling. Trackpad gestures are not affected.',
     children: { }
   },
 } as const satisfies {

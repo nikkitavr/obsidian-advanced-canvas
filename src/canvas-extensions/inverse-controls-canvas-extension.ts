@@ -1,6 +1,9 @@
 import { Canvas, CanvasView } from "src/@types/Canvas"
 import CanvasExtension from "./canvas-extension"
 
+const WHEEL_ZOOM_SENSITIVITY = 0.001
+const DRAG_THRESHOLD = 5
+
 export default class InverseControlsCanvasExtension extends CanvasExtension {
   isEnabled() { return 'inverseControlsFeatureEnabled' as const }
 
@@ -34,6 +37,8 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
 
   private setupEventListeners(canvas: Canvas): () => void {
     const wrapperEl = canvas.wrapperEl
+    const doc = wrapperEl.ownerDocument
+    const win = doc.defaultView
 
     // RMB panning state
     let isRmbDown = false
@@ -44,7 +49,6 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
     let lastPointerX = 0
     let lastPointerY = 0
     let capturedPointerId: number | null = null
-    const DRAG_THRESHOLD = 5
 
     // Space key state for wheel modifier
     let isSpaceDown = false
@@ -119,8 +123,10 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
     }
 
     const onWheel = (e: WheelEvent) => {
+      // Trackpad pinch-to-zoom arrives as wheel with ctrlKey=true — let Obsidian handle natively
+      if (e.ctrlKey) return
+
       // metaKey (Cmd on macOS) or Space = scroll modifier
-      // ctrlKey is NOT treated as modifier to preserve trackpad pinch-to-zoom
       const hasModifier = e.metaKey || isSpaceDown
 
       e.preventDefault()
@@ -135,7 +141,7 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
         canvas.markViewportChanged()
       } else {
         // Without modifier: zoom toward cursor
-        const zoomDelta = -e.deltaY * 0.001
+        const zoomDelta = -e.deltaY * WHEEL_ZOOM_SENSITIVITY
         let newTZoom = canvas.tZoom + zoomDelta
 
         // Clamp zoom (unless screenshotting/presenting)
@@ -166,14 +172,19 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
       if (e.code === 'Space') isSpaceDown = false
     }
 
+    const onWindowBlur = () => {
+      isSpaceDown = false
+    }
+
     // Register all listeners
     wrapperEl.addEventListener('pointerdown', onPointerDown, { capture: true })
     wrapperEl.addEventListener('pointermove', onPointerMove, { capture: true })
     wrapperEl.addEventListener('pointerup', onPointerUp, { capture: true })
     wrapperEl.addEventListener('contextmenu', onContextMenu, { capture: true })
     wrapperEl.addEventListener('wheel', onWheel, { capture: true })
-    document.addEventListener('keydown', onKeyDown)
-    document.addEventListener('keyup', onKeyUp)
+    doc.addEventListener('keydown', onKeyDown)
+    doc.addEventListener('keyup', onKeyUp)
+    win?.addEventListener('blur', onWindowBlur)
 
     return () => {
       wrapperEl.removeEventListener('pointerdown', onPointerDown, { capture: true })
@@ -181,8 +192,9 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
       wrapperEl.removeEventListener('pointerup', onPointerUp, { capture: true })
       wrapperEl.removeEventListener('contextmenu', onContextMenu, { capture: true })
       wrapperEl.removeEventListener('wheel', onWheel, { capture: true })
-      document.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('keyup', onKeyUp)
+      doc.removeEventListener('keydown', onKeyDown)
+      doc.removeEventListener('keyup', onKeyUp)
+      win?.removeEventListener('blur', onWindowBlur)
 
       // Reset cursor if panning was in progress
       wrapperEl.style.cursor = ''
