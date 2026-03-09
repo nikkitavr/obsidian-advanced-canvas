@@ -648,7 +648,7 @@ export const SETTINGS = {
   },
   inverseControlsFeatureEnabled: {
     label: 'Alternative canvas controls',
-    description: 'Right-click drag for panning, mouse wheel for zoom toward cursor, and wheel + Cmd/Space for scrolling. Trackpad pinch-to-zoom is preserved; two-finger scroll will also zoom.',
+    description: 'Right-click drag for panning, mouse wheel for zoom toward cursor, and wheel + Cmd/Space for scrolling. Not active when Input device is set to Trackpad.',
     children: { }
   },
 } as const satisfies {
