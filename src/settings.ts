@@ -23,6 +23,7 @@ export interface AdvancedCanvasPluginSettingsValues {
   minNodeSize: number
   maxNodeWidth: number
   disableFontSizeRelativeToZoom: boolean
+  inputDevice: keyof typeof SETTINGS.general.children.inputDevice.options
 
   canvasMetadataCompatibilityEnabled: boolean
   enableSingleNodeLinks: boolean
@@ -121,6 +122,7 @@ export const DEFAULT_SETTINGS_VALUES: AdvancedCanvasPluginSettingsValues = {
   minNodeSize: 60,
   maxNodeWidth: -1,
   disableFontSizeRelativeToZoom: false,
+  inputDevice: 'mouse',
 
   canvasMetadataCompatibilityEnabled: true,
   enableSingleNodeLinks: true,
@@ -267,7 +269,16 @@ export const SETTINGS = {
         label: 'Disable font size relative to zoom',
         description: 'When enabled, the font size of e.g. group node titles and edge labels will not increase when zooming out.',
         type: 'boolean'
-      }
+      },
+      inputDevice: {
+        label: 'Input device',
+        description: 'Select your primary input device. Affects how canvas navigation features behave.',
+        type: 'dropdown',
+        options: {
+          'mouse': 'Mouse',
+          'trackpad': 'Trackpad'
+        }
+      } as DropdownSetting
     }
   },
   commandsFeatureEnabled: {
@@ -637,7 +648,7 @@ export const SETTINGS = {
   },
   inverseControlsFeatureEnabled: {
     label: 'Alternative canvas controls',
-    description: 'Right-click drag for panning, mouse wheel for zoom toward cursor, and wheel + Cmd/Space for scrolling. Trackpad gestures are not affected.',
+    description: 'Right-click drag for panning, mouse wheel for zoom toward cursor, and wheel + Cmd/Space for scrolling. Trackpad pinch-to-zoom is preserved; two-finger scroll will also zoom.',
     children: { }
   },
 } as const satisfies {
@@ -704,13 +715,22 @@ export class AdvancedCanvasPluginSettingTab extends PluginSettingTab {
 
     // Generate settings from SETTINGS object
     for (const [headingId, heading] of Object.entries(SETTINGS) as [string, SettingsHeading][]) {
-      this.createFeatureHeading(
+      const headingSetting = this.createFeatureHeading(
         containerEl,
         heading.label,
         heading.description,
         heading.infoSection,
         heading.disableToggle ? null : headingId as keyof AdvancedCanvasPluginSettingsValues
       )
+
+      if (headingId === 'inverseControlsFeatureEnabled' &&
+          this.settingsManager.getSetting('inputDevice') === 'trackpad') {
+        const noteEl = document.createElement('div')
+        noteEl.style.color = 'var(--text-warning)'
+        noteEl.style.marginTop = '4px'
+        noteEl.textContent = 'Not active in trackpad mode.'
+        headingSetting.descEl.appendChild(noteEl)
+      }
 
       const settingsHeaderChildrenContainerEl = document.createElement('div')
       settingsHeaderChildrenContainerEl.classList.add('settings-header-children')

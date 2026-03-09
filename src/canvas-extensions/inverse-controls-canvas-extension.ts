@@ -19,12 +19,37 @@ export default class InverseControlsCanvasExtension extends CanvasExtension {
       'advanced-canvas:canvas-view-unloaded:before',
       (view: CanvasView) => this.cleanupCanvas(view.canvas)
     ))
+
+    this.plugin.registerEvent(this.plugin.app.workspace.on(
+      'advanced-canvas:settings-changed',
+      () => this.onSettingsChanged()
+    ))
+  }
+
+  private isActive(): boolean {
+    return this.plugin.settings.getSetting('inputDevice') !== 'trackpad'
   }
 
   private onCanvasChanged(canvas: Canvas) {
     this.cleanupCanvas(canvas)
+    if (!this.isActive()) return
     const cleanup = this.setupEventListeners(canvas)
     this.canvasCleanups.set(canvas, cleanup)
+  }
+
+  private onSettingsChanged() {
+    if (this.isActive()) {
+      for (const canvas of this.plugin.getCanvases()) {
+        if (!this.canvasCleanups.has(canvas)) {
+          const cleanup = this.setupEventListeners(canvas)
+          this.canvasCleanups.set(canvas, cleanup)
+        }
+      }
+    } else {
+      for (const canvas of [...this.canvasCleanups.keys()]) {
+        this.cleanupCanvas(canvas)
+      }
+    }
   }
 
   private cleanupCanvas(canvas: Canvas) {
