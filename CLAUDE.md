@@ -35,7 +35,12 @@ Build outputs `main.js`, `styles.css`, and `manifest.json` into `dist/`. The ent
 - [src/styles/](src/styles/) - SCSS partials imported by `src/styles.scss`
 
 ### Settings System
-[settings.ts](src/settings.ts) defines `AdvancedCanvasPluginSettingsValues` with all feature flags and configuration. Each canvas extension's `isEnabled()` references a key from this interface, allowing features to be individually toggled. The settings UI is auto-generated from the `SETTINGS` object — each top-level key becomes a collapsible section with a feature toggle, and `children` define sub-settings. Feature toggles require Obsidian reload to take effect (checked once in `CanvasExtension` constructor).
+[settings.ts](src/settings.ts) defines `AdvancedCanvasPluginSettingsValues` with all feature flags and configuration. Each canvas extension's `isEnabled()` references a key from this interface, allowing features to be individually toggled. The settings UI is auto-generated from the `SETTINGS` object — each top-level key becomes a collapsible section with a feature toggle, and `children` define sub-settings.
+
+**Important**: `CanvasExtension.isEnabled()` is checked **once** in the base class constructor — it does not re-evaluate at runtime. Feature toggles therefore require Obsidian reload. If a feature needs runtime toggling (e.g., reacting to a non-toggle setting like `inputDevice`), the extension must listen to `advanced-canvas:settings-changed` and manage setup/cleanup itself. See [docs/adding-features.md](docs/adding-features.md#runtime-settings-hot-switch) for the pattern.
+
+### Multi-Window Support
+`workspace.getLeavesOfType('canvas')` and `plugin.getCanvases()` return canvases from **all windows** including pop-outs. Extensions that attach DOM listeners or store per-canvas state must handle multiple canvases — use `Map<Canvas, () => void>` for cleanup functions, and clean up on both `canvas-changed` (re-setup) and `canvas-view-unloaded:before`.
 
 ### Canvas Events Pattern
 `CanvasPatcher` monkey-patches the canvas view prototype and dispatches custom events that canvas extensions listen to. This is the primary communication mechanism between the patcher layer and the extension layer. Custom workspace events are typed in [CustomWorkspaceEvents.d.ts](src/@types/CustomWorkspaceEvents.d.ts).
@@ -55,6 +60,12 @@ Build outputs `main.js`, `styles.css`, and `manifest.json` into `dist/`. The ent
 - **Popup Menu**: Horizontal menu shown when elements are selected.
 - **Control Menu**: Vertical menu in top-right corner of canvas.
 - **Card Menu**: Bottom horizontal menu for creating new nodes.
+
+## Gotchas
+
+- **macOS/Electron contextmenu timing**: `contextmenu` fires on `mousedown` (right after `pointerdown`) for RMB, not on `mouseup`. Any RMB interaction that needs to distinguish click vs drag must account for this — see [docs/adding-features.md](docs/adding-features.md#contextmenu-suppress--re-trigger-pattern).
+- **Pointer capture re-targeting**: while capture is active, `e.target` on all pointer events becomes the capture element, not the element visually under the cursor. Use `document.elementFromPoint(e.clientX, e.clientY)` to find the real target.
+- **`e.button` vs `e.buttons`**: `button` is the button that triggered THIS event (0=LMB, 1=MMB, 2=RMB). `buttons` is a bitmask of ALL currently held buttons (1=LMB, 2=RMB, 4=MMB). However, `e.buttons` is **unreliable for RMB** in Electron — it may read 0 even while RMB is physically held, especially after `contextmenu` events. Do not use `e.buttons` to detect RMB state. See [docs/canvas-internals.md](docs/canvas-internals.md#pointer-event-pitfalls-in-electron).
 
 ## Additional Documentation
 

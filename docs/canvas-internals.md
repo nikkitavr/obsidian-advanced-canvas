@@ -95,6 +95,28 @@ To modify native canvas interaction behavior (mouse, wheel, pointer), attach eve
 ### Pointer capture
 Use `element.setPointerCapture(e.pointerId)` to continue receiving `pointermove`/`pointerup` even when cursor leaves the element. Essential for drag operations.
 
+**Re-targeting**: while capture is active, `e.target` on all pointer events becomes the capture element — not the element visually under the cursor. If you need the real target (e.g., to dispatch a synthetic event at the correct element), use `document.elementFromPoint(e.clientX, e.clientY)`.
+
+**Capture loss**: pointer capture can be silently lost when:
+- A context menu appears (native or Obsidian's HTML menu)
+- The window loses focus (Cmd+Tab, click in another app)
+- The element is removed from DOM
+
+The `lostpointercapture` event fires when this happens, but in practice it's simpler to handle these cases directly via `contextmenu` and `blur` event handlers.
+
+### Pointer event pitfalls in Electron
+
+**`e.button` vs `e.buttons`**: these are different properties.
+- `e.button` — the button that triggered THIS specific event (0=LMB, 1=MMB, 2=RMB). Only meaningful on `pointerdown`/`pointerup`/`click`/`contextmenu`. On `pointermove`, it's always 0.
+- `e.buttons` — bitmask of ALL buttons currently held (1=LMB, 2=RMB, 4=MMB). Available on any pointer/mouse event.
+
+**`e.buttons` is unreliable for RMB in Electron/macOS**: after a `contextmenu` event fires (which happens on `mousedown` for RMB on macOS — see below), subsequent `pointermove` events may report `e.buttons = 0` even while the right button is physically held. Do not use `e.buttons & 2` as a guard in `pointermove` handlers — it will break legitimate RMB drags.
+
+**`contextmenu` event timing on macOS/Electron**: unlike the web standard (where `contextmenu` fires on `mouseup`), macOS Electron fires `contextmenu` on `mousedown` — immediately after `pointerdown`. This means:
+- During RMB interaction, `contextmenu` fires **before** any `pointermove`, so you can't distinguish click from drag at that point
+- If you allow the default `contextmenu` behavior, the resulting menu may interfere with pointer capture and subsequent events
+- The robust solution is the "suppress + re-trigger" pattern: always suppress `contextmenu`, then manually dispatch it from `pointerup` if it was a click. See `inverse-controls-canvas-extension.ts` for the implementation.
+
 ## Canvas Node & Edge
 
 ### CanvasNode

@@ -95,6 +95,34 @@ await this.plugin.settings.setSetting({ myFeatureEnabled: true })  // typed sett
 
 Settings changes broadcast `advanced-canvas:settings-changed` workspace event.
 
+### Dropdown setting type pattern
+For dropdown settings, type the value as `keyof typeof SETTINGS.section.children.setting.options` to get a union of literal string types. Examples in the codebase: `nodeTypeOnDoubleClick`, `defaultEdgeLineDirection`, `inputDevice`.
+
+### Runtime settings hot-switch
+`CanvasExtension.isEnabled()` is checked once in the constructor — it does **not** re-evaluate. If a feature needs to react to settings changes at runtime (without Obsidian reload), the extension must:
+
+1. Listen to `advanced-canvas:settings-changed` in `init()`
+2. In the handler, check the current setting value
+3. If active: iterate `plugin.getCanvases()`, set up listeners for any canvas not already tracked
+4. If inactive: clean up all tracked canvases
+
+The `!canvasCleanups.has(canvas)` guard prevents double-setup. See `inverse-controls-canvas-extension.ts` for this pattern.
+
+This is distinct from the feature toggle (`isEnabled()`), which gates whether `init()` runs at all. The runtime check is for sub-settings or cross-cutting settings (like `inputDevice`) that should disable behavior without reloading.
+
+### Setting UI API (Obsidian internals)
+Obsidian's `Setting` class (used in the settings tab) exposes DOM elements for post-creation manipulation:
+- `setting.settingEl` — the root `<div>` for the entire setting row
+- `setting.descEl` — the description `<div>` below the label (useful for appending warnings, notes)
+- `setting.controlEl` — the control area (toggle, dropdown, etc.)
+
+Useful CSS variables for settings UI:
+- `var(--text-warning)` — warning-colored text (orange/yellow)
+- `var(--text-muted)` — subdued text color
+- `var(--text-faint)` — even more subdued
+
+To add a dynamic warning below a settings heading, access `headingSetting.descEl` after creation and append a styled element. See the `inverseControlsFeatureEnabled` warning in `settings.ts` `display()` method.
+
 ## DOM Event Interception Pattern
 
 When you need to modify native canvas behavior (mouse, wheel, keyboard) that isn't exposed through `CanvasPatcher` events:
@@ -127,11 +155,23 @@ private onCanvasChanged(canvas: Canvas) {
 
 ### Click vs drag detection
 For distinguishing click from drag on the same button (e.g., RMB: context menu on click, panning on drag):
-- On `pointerdown`: record start position, set "button down" flag
+- On `pointerdown`: record start position, set "button down" flag, `setPointerCapture()`
 - On `pointermove`: if displacement > threshold (e.g., 5px), set "dragging" flag
-- On `pointerup`: save "was dragging" flag for the `contextmenu` handler
-- On `contextmenu`: if was dragging → `preventDefault()`, otherwise let through
-- Use `setPointerCapture()` / `releasePointerCapture()` for reliable drag tracking
+- On `pointerup`: check if was dragging, `releasePointerCapture()`, reset state
+- Clean up state in `blur` handler as safety net
+
+### Contextmenu suppress + re-trigger pattern
+On macOS/Electron, `contextmenu` fires on `mousedown` (right after `pointerdown`), not on `mouseup`. This means you **cannot** distinguish click from drag at `contextmenu` time — it fires before any `pointermove`. Allowing the default `contextmenu` through can break pointer capture and corrupt drag state.
+
+**Solution**: always suppress `contextmenu` in capture phase, and re-dispatch it manually from `pointerup` when it was a click (not a drag):
+
+1. `onContextMenu` (capture): always `preventDefault()` + `stopPropagation()`, except when a pass-through flag is set
+2. `onPointerUp`: if was NOT dragging → find real target via `elementFromPoint()` (because pointer capture re-targets `e.target`) → set pass-through flag → `target.dispatchEvent(new MouseEvent('contextmenu', ...))` → the flag lets this one event through our capture handler → Obsidian's bubble-phase handler shows the menu
+3. `onPointerUp`: if WAS dragging → do nothing (no context menu)
+
+This cleanly separates click (context menu) from drag (custom behavior) without state corruption. See `inverse-controls-canvas-extension.ts` for the full implementation.
+
+**Why `elementFromPoint`**: with pointer capture active, `e.target` on `pointerup` is the capture element (`wrapperEl`), not the element the user clicked on. Obsidian uses the `contextmenu` event's target to decide which menu to show (node menu, edge menu, canvas background menu). `elementFromPoint(e.clientX, e.clientY)` returns the correct visual target.
 
 ## Adding Control Menu Buttons
 
